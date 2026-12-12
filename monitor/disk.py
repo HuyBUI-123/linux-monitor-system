@@ -2,18 +2,26 @@
 
 As with network, throughput rates are computed by the collector from
 consecutive snapshots of the raw counters below.
+
 """
 
+import re
 from typing import Dict
 
 import psutil
+
+# Whole-disk device names: sda/hda/vda/xda (no trailing digits),
+# nvme0n1, mmcblk0. Excludes partitions, loop, dm-*, etc.
+_DISK_RE = re.compile(
+    r"^(sd[a-z]+|hd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme\d+n\d+|mmcblk\d+)$"
+)
 
 # Filesystem types that aren't useful to report on.
 _SKIP_FSTYPES = {"", "squashfs", "tmpfs", "devtmpfs", "iso9660"}
 
 
 def collect_disk_io() -> Dict:
-    """Cumulative read/write counters per block device (e.g. 'sda', 'nvme0n1')."""
+    """Cumulative read/write counters per physical block device."""
     counters = psutil.disk_io_counters(perdisk=True)
     return {
         name: {
@@ -25,6 +33,7 @@ def collect_disk_io() -> Dict:
             "write_time_ms": c.write_time,
         }
         for name, c in counters.items()
+        if _DISK_RE.match(name)
     }
 
 

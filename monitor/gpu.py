@@ -29,6 +29,7 @@ def collect_gpu() -> Dict:
         "available": False,
         "backend": None,
         "gpus": [],
+        "errors": [],
         "note": "No supported GPU detected (NVIDIA via NVML or AMD via amdgpu sysfs).",
     }
 
@@ -43,39 +44,60 @@ def _collect_nvidia() -> Optional[Dict]:
     except Exception:
         return None  # no NVIDIA driver / no NVIDIA GPU
     try:
+        count = pynvml.nvmlDeviceGetCount()
+        if count == 0:
+            return None
         gpus = []
-        for i in range(pynvml.nvmlDeviceGetCount()):
+        errors: list = []
+        for i in range(count):
             handle = pynvml.nvmlDeviceGetHandleByIndex(i)
-            name = pynvml.nvmlDeviceGetName(handle)
-            if isinstance(name, bytes):
-                name = name.decode("utf-8", "replace")
-            util = pynvml.nvmlDeviceGetUtilizationRates(handle)
-            mem = pynvml.nvmlDeviceGetMemoryInfo(handle)
-            gpu = {
-                "index": i,
-                "name": name,
-                "temperature_c": pynvml.nvmlDeviceGetTemperature(
-                    handle, pynvml.NVML_TEMPERATURE_GPU
-                ),
-                "utilization_percent": util.gpu,
-                "memory_utilization_percent": util.memory,
-                "power_watts": round(pynvml.nvmlDeviceGetPowerUsage(handle) / 1000.0, 1),
-                "power_limit_watts": None,
-                "vram_used_bytes": mem.used,
-                "vram_total_bytes": mem.total,
-            }
-            try:
-                gpu["power_limit_watts"] = round(
-                    pynvml.nvmlDeviceGetPowerManagementLimit(handle) / 1000.0, 1
-                )
-            except Exception:
-                pass  # not all GPUs expose the power limit
+            gpu: Dict = {"index": i, "name": None}
+            # Every stat is queried independently: one unsupported query
+            # (e.g. power draw on some cards) must not kill the whole GPU.
+            gpu["name"] = _nvml_try(errors, f"gpu{i}.name", pynvml.nvmlDeviceGetName, handle)
+            if isinstance(gpu["name"], bytes):
+                gpu["name"] = gpu["name"].decode("utf-8", "replace")
+            gpu["temperature_c"] = _nvml_try(
+                errors, f"gpu{i}.temperature",
+                lambda h=handle: pynvml.nvmlDeviceGetTemperature(h, pynvml.NVML_TEMPERATURE_GPU),
+            )
+            util = _nvml_try(
+                errors, f"gpu{i}.utilization", pynvml.nvmlDeviceGetUtilizationRates, handle
+            )
+            gpu["utilization_percent"] = getattr(util, "gpu", None)
+            gpu["memory_utilization_percent"] = getattr(util, "memory", None)
+            power_mw = _nvml_try(
+                errors, f"gpu{i}.power", pynvml.nvmlDeviceGetPowerUsage, handle
+            )
+            gpu["power_watts"] = round(power_mw / 1000.0, 1) if power_mw is not None else None
+            limit_mw = _nvml_try(
+                errors, f"gpu{i}.power_limit", pynvml.nvmlDeviceGetPowerManagementLimit, handle
+            )
+            gpu["power_limit_watts"] = round(limit_mw / 1000.0, 1) if limit_mw is not None else None
+            mem = _nvml_try(
+                errors, f"gpu{i}.memory", pynvml.nvmlDeviceGetMemoryInfo, handle
+            )
+            gpu["vram_used_bytes"] = getattr(mem, "used", None)
+            gpu["vram_total_bytes"] = getattr(mem, "total", None)
             gpus.append(gpu)
-        return {"available": True, "backend": "nvidia", "gpus": gpus, "note": None}
-    except Exception:
-        return None
+        return {
+            "available": True,
+            "backend": "nvidia",
+            "gpus": gpus,
+            "errors": errors,
+            "note": None,
+        }
     finally:
         pynvml.nvmlShutdown()
+
+
+def _nvml_try(errors: list, label: str, fn, *args):
+    """Call an NVML function; on failure record the error and return None."""
+    try:
+        return fn(*args)
+    except Exception as exc:
+        errors.append(f"{label}: {type(exc).__name__}: {exc}")
+        return None
 
 
 def _collect_amd() -> Optional[Dict]:
@@ -104,4 +126,10 @@ def _collect_amd() -> Optional[Dict]:
         )
     if not gpus:
         return None
-    return {"available": True, "backend": "amdgpu-sysfs", "gpus": gpus, "note": None}
+    return {
+        "available": True,
+        "backend": "amdgpu-sysfs",
+        "gpus": gpus,
+        "errors": [],
+        "note": None,
+    }

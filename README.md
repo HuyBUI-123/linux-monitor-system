@@ -10,19 +10,23 @@ grow into a web dashboard plus an ESP32 display client.
 | CPU | total & per-core %, frequency, temperature, package power (W) | psutil, `/sys/class/thermal`, RAPL powercap |
 | GPU | temp, utilization %, power draw (W), VRAM used/total | NVIDIA: NVML (`nvidia-ml-py`) · AMD: amdgpu sysfs |
 | Memory | RAM used/available/%, cache/buffers, swap | psutil |
-| Network | per-interface counters + throughput rates, IPv4 address | psutil |
-| Disks | per-device read/write bytes & ops (rates), partition usage | psutil |
+| Network | per-interface counters + throughput rates, IPv4 address, kind (wifi/ethernet) — physical NICs only | psutil + `/sys/class/net` |
+| Disks | per-physical-disk read/write bytes & ops (rates), partition usage | psutil |
 
 Everything degrades gracefully: no GPU / no RAPL permission / missing sensor
 → `null` or `available: false`, never a crash.
 
-## Setup (on the Linux machine)
+## Setup (any Linux machine, Python 3.8+)
+
 
 ```bash
-conda create -n linux-monitor python=3.11 -y
-conda activate linux-monitor
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+(`psutil` is the only required dependency. `nvidia-ml-py` is optional and
+only used when an NVIDIA GPU is present.)
 
 ## Usage
 
@@ -37,21 +41,20 @@ python -m monitor --watch
 python -m monitor --watch -i 5
 ```
 
-### Permissions note
+### Permissions: none required
 
-- **CPU temperature** (thermal zones) is world-readable on most systems.
-- **CPU package power (RAPL)** usually requires root. Either run with
-  `sudo python -m monitor --once`, or grant read access permanently with a
-  udev rule, e.g.:
+The app runs entirely as a normal user and never needs sudo, udev rules, or
+any system configuration. Every metric is **best-effort**: if the system
+exposes it to an unprivileged user, it's reported; otherwise it's `null`
+and everything else keeps working.
 
-  ```
-  # /etc/udev/rules.d/99-rapl.rules
-  KERNEL=="cpu_dma_latency", GROUP="root", MODE="0640"
-  SUBSYSTEM=="powercap", MODE="0644"
-  ```
-
-  then `sudo udevadm control --reload && sudo udevadm trigger`.
-- **NVIDIA GPU** stats need the proprietary driver (NVML) installed.
+- **CPU temperature** — world-readable thermal zones on most systems.
+- **CPU package power (RAPL)** — root-only on most systems, so on a typical
+  machine `power_watts` will simply be `{}` / `power_available: false`.
+  It's a bonus metric, not a requirement; the app never asks for root to
+  get it.
+- **GPU** — NVIDIA stats need the proprietary driver installed (that's a
+  driver requirement, not an app permission); AMD stats work out of the box.
 
 ## Snapshot schema (abridged)
 
@@ -89,6 +92,17 @@ python -m monitor --watch -i 5
 Rate fields are `null` on the first snapshot of a session (no previous
 sample to diff against).
 
+### Filtering
+
+- **Network:** only physical NICs are reported (Ethernet + WiFi, detected
+  via the `device` symlink in `/sys/class/net/<iface>/`). Virtual
+  interfaces (`lo`, `docker0`, `veth*`, `br-*`, VPN/tunnel devices like
+  `tailscale0`, `zt*`, `CloudflareWARP`) are excluded. Each interface is
+  tagged `"kind": "wifi"` or `"kind": "ethernet"`.
+- **Disks:** I/O counters cover whole physical disks only (`sda`, `sdb`,
+  `nvme0n1`, ...). Partitions (`sda1`, `nvme0n1p1`) and virtual devices
+  (`loop*`, `dm-*`) are excluded to avoid double-counting.
+
 ## Project layout
 
 ```
@@ -111,4 +125,3 @@ monitor/
   (incl. a compact `/api/v1/summary` endpoint for the ESP32)
 - **Phase 3** — web dashboard
 - **Phase 4** — ESP32 client
-- **Phase 5** — systemd deployment
