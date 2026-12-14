@@ -6,21 +6,21 @@ import threading
 from collections import deque
 from typing import Dict, Optional, Tuple
 
-from .summary import build_summary
+from .summary import build_esp32_summary, build_summary
 
 
 class StatsHolder:
-    """Thread-safe holder for the latest (snapshot, summary) pair."""
+    """Thread-safe holder for the latest (snapshot, summary, esp32) triple."""
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._latest: Optional[Tuple[Dict, Dict]] = None
+        self._latest: Optional[Tuple[Dict, Dict, Dict]] = None
 
-    def set(self, snapshot: Dict, summary: Dict) -> None:
+    def set(self, snapshot: Dict, summary: Dict, esp32_summary: Dict) -> None:
         with self._lock:
-            self._latest = (snapshot, summary)
+            self._latest = (snapshot, summary, esp32_summary)
 
-    def get(self) -> Optional[Tuple[Dict, Dict]]:
+    def get(self) -> Optional[Tuple[Dict, Dict, Dict]]:
         with self._lock:
             return self._latest
 
@@ -58,11 +58,12 @@ class Sampler(threading.Thread):
             try:
                 snapshot = self.collector.collect()
                 summary = build_summary(snapshot)
+                esp32_summary = build_esp32_summary(snapshot)
             except Exception:
                 # A failed collection must never kill the sampler.
                 self._stop.wait(self.interval)
                 continue
-            self.holder.set(snapshot, summary)
+            self.holder.set(snapshot, summary, esp32_summary)
             self.history.append(summary)
             self._stop.wait(self.interval)
 

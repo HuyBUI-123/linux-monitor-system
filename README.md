@@ -55,12 +55,13 @@ the API serves the latest one. Interactive docs at `http://<host>:8000/docs`.
 | Endpoint | Who / what |
 |---|---|
 | `GET /api/v1/health` | liveness + sampler status |
-| `GET /api/v1/summary` | compact payload for the ESP32 (and anything else) |
+| `GET /api/v1/summary` | compact machine-readable payload (raw units: bytes, bytes/s) |
+| `GET /api/v1/esp32` | display-ready payload for the ESP32 (fixed units, pre-rounded) |
 | `GET /api/v1/stats` | full latest snapshot (per-core, partitions, ...) |
 | `GET /api/v1/history?limit=N` | rolling recent summaries (default buffer: 900 samples) |
 | `WS /ws` | pushes the **full snapshot** every sample — for the web dashboard |
 
-### Summary schema (ESP32-friendly: flat, short keys)
+### Summary schema (`/api/v1/summary` — machine-readable, raw units)
 
 ```json
 {
@@ -81,6 +82,27 @@ the API serves the latest one. Interactive docs at `http://<host>:8000/docs`.
   is reported.
 - `watts` fields are `null` when unavailable (e.g. RAPL not readable).
 
+### ESP32 schema (`/api/v1/esp32` — display-ready, fixed units)
+
+Same shape, but the server does all unit math and rounding so the client
+only formats numbers for the screen
+
+
+
+```json
+{
+  "ts": 1733900000.0,
+  "cpu": { "pct": 12.5, "temp_c": 54.0, "watts": null },
+  "gpu": {
+    "name": "NVIDIA GeForce ...", "temp_c": 61.0, "pct": 30.0,
+    "watts": 120.4, "vram_used_gb": 4.3, "vram_total_gb": 8.6
+  },
+  "mem": { "pct": 42.1, "used_gb": 6.9, "total_gb": 16.8 },
+  "net": { "ens8": { "rx_mbs": 1.23, "tx_mbs": 6.79 } },
+  "disk": { "nvme0n1": { "r_mbs": 0.0, "w_mbs": 1.02 } }
+}
+```
+
 ### WebSocket usage (browser dashboard)
 
 ```js
@@ -91,7 +113,7 @@ ws.onmessage = (event) => {
 };
 ```
 
-The ESP32 does **not** need WebSocket — it just polls `/api/v1/summary`
+The ESP32 does **not** need WebSocket — it just polls `/api/v1/esp32`
 at its own refresh rate.
 
 ### Permissions: none required

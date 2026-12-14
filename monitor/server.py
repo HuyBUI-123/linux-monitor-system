@@ -4,7 +4,8 @@ Run with:  python -m monitor --serve [--host 0.0.0.0] [--port 8000]
 
 Endpoints:
   GET /api/v1/health           liveness + sampler status
-  GET /api/v1/summary          compact ESP32-friendly payload
+  GET /api/v1/summary          compact, machine-readable payload (raw units)
+  GET /api/v1/esp32            display-ready payload (fixed units, pre-rounded)
   GET /api/v1/stats            full latest snapshot
   GET /api/v1/history?limit=N  rolling recent summaries
   WS  /ws                      pushes the full snapshot every sample
@@ -59,6 +60,13 @@ def create_app(interval: float = 2.0, history_size: int = 900) -> FastAPI:
         if pair is None:
             raise HTTPException(status_code=503, detail="no data yet")
         return pair[1]
+
+    @app.get("/api/v1/esp32")
+    def esp32():
+        pair = holder.get()
+        if pair is None:
+            raise HTTPException(status_code=503, detail="no data yet")
+        return pair[2]
 
     @app.get("/api/v1/stats")
     def stats():
