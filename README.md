@@ -41,6 +41,59 @@ python -m monitor --watch
 python -m monitor --watch -i 5
 ```
 
+## API server (Phase 2)
+
+```bash
+python -m monitor --serve                 # listens on 0.0.0.0:8000
+python -m monitor --serve --port 9000     # custom port
+python -m monitor --serve -i 1            # sample every second
+```
+
+A background sampler thread collects a snapshot every `interval` seconds;
+the API serves the latest one. Interactive docs at `http://<host>:8000/docs`.
+
+| Endpoint | Who / what |
+|---|---|
+| `GET /api/v1/health` | liveness + sampler status |
+| `GET /api/v1/summary` | compact payload for the ESP32 (and anything else) |
+| `GET /api/v1/stats` | full latest snapshot (per-core, partitions, ...) |
+| `GET /api/v1/history?limit=N` | rolling recent summaries (default buffer: 900 samples) |
+| `WS /ws` | pushes the **full snapshot** every sample — for the web dashboard |
+
+### Summary schema (ESP32-friendly: flat, short keys)
+
+```json
+{
+  "ts": 1733900000.0,
+  "cpu": { "pct": 12.5, "temp": 54.0, "watts": null },
+  "gpu": {
+    "name": "NVIDIA GeForce ...", "temp": 61, "pct": 30,
+    "watts": 120.4, "vram_used": 4294967296, "vram_total": 8589934592
+  },
+  "mem": { "pct": 42.1, "used": 6871947673, "total": 16777216 },
+  "net": { "ens8": { "rx": 1234.5, "tx": 6789.0 } },
+  "disk": { "nvme0n1": { "r": 0.0, "w": 1024.0 } }
+}
+```
+
+- `net` / `disk` values are **bytes per second** since the previous sample.
+- `gpu` is `null` when no supported GPU is present; if multiple, the first
+  is reported.
+- `watts` fields are `null` when unavailable (e.g. RAPL not readable).
+
+### WebSocket usage (browser dashboard)
+
+```js
+const ws = new WebSocket("ws://<host>:8000/ws");
+ws.onmessage = (event) => {
+  const stats = JSON.parse(event.data);  // full snapshot, same shape as /api/v1/stats
+  // update the UI...
+};
+```
+
+The ESP32 does **not** need WebSocket — it just polls `/api/v1/summary`
+at its own refresh rate.
+
 ### Permissions: none required
 
 The app runs entirely as a normal user and never needs sudo, udev rules, or
@@ -109,8 +162,11 @@ sample to diff against).
 monitor/
 ├── __init__.py
 ├── __main__.py     # python -m monitor
-├── cli.py          # --once / --watch CLI
+├── cli.py          # --once / --watch / --serve CLI
 ├── collector.py    # StatsCollector: merges everything into a snapshot
+├── sampler.py      # background sampler thread + history buffer
+├── server.py       # FastAPI app: REST + WebSocket
+├── summary.py      # compact ESP32-friendly summary builder
 ├── cpu.py          # utilization, thermal zones, RAPL power
 ├── gpu.py          # NVIDIA (NVML) / AMD (sysfs) backends
 ├── memory.py
@@ -119,9 +175,3 @@ monitor/
 └── utils.py
 ```
 
-## Roadmap
-
-- **Phase 2** — FastAPI REST + WebSocket API over these snapshots
-  (incl. a compact `/api/v1/summary` endpoint for the ESP32)
-- **Phase 3** — web dashboard
-- **Phase 4** — ESP32 client

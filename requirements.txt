@@ -1,3 +1,8 @@
 psutil>=5.9
 
+# Web API server
+fastapi>=0.100
+uvicorn[standard]>=0.23
+
+# Optional: NVIDIA GPU stats (only needed if an NVIDIA GPU is present)
 nvidia-ml-py>=12.535
