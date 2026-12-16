@@ -5,3 +5,9 @@
 
 # Cline rules
 .clinerules/
+
+opencode.json
+
+# Python
+__pycache__/
+*.pyc
