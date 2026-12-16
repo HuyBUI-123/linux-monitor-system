@@ -54,7 +54,7 @@ function Row({ label, value, title }) {
   )
 }
 
-// --- CPU / GPU / RAM (overview page) -----------------------------------
+// --- CPU page -----------------------------------------------------------
 
 function CpuCard({ cpu, wide }) {
   if (!cpu) return null
@@ -83,17 +83,21 @@ function CpuCard({ cpu, wide }) {
           ))}
         </div>
       )}
-      <Row
-        label="Temperature"
-        value={cpu.temperature?.cpu_temp_c != null ? fmtNum(cpu.temperature.cpu_temp_c) + ' °C' : '—'}
-      />
-      <Row
-        label="Package power"
-        value={totalWatts != null ? fmtNum(totalWatts) + ' W' : 'unavailable'}
-      />
+      <div className="stat-rows">
+        <Row
+          label="Temperature"
+          value={cpu.temperature?.cpu_temp_c != null ? fmtNum(cpu.temperature.cpu_temp_c) + ' °C' : '—'}
+        />
+        <Row
+          label="Package power"
+          value={totalWatts != null ? fmtNum(totalWatts) + ' W' : 'unavailable'}
+        />
+      </div>
     </Card>
   )
 }
+
+// --- GPU page -----------------------------------------------------------
 
 function GpuCard({ gpu, wide }) {
   if (!gpu || !gpu.available || !gpu.gpus || gpu.gpus.length === 0) {
@@ -109,39 +113,41 @@ function GpuCard({ gpu, wide }) {
       icon="🎮"
       accent="gpu"
       badge={gpu.gpus[0]?.utilization_percent != null ? fmtPct(gpu.gpus[0].utilization_percent, 0) : null}
-     wide={wide}>
+      wide={wide}
+    >
       {gpu.gpus.map((g) => (
         <div key={g.index ?? g.name} className="entry">
           <p className="entry-name">{g.name ?? 'Unknown GPU'}</p>
-          <Row label="Utilization" value={fmtPct(g.utilization_percent)} />
-          <Bar percent={g.utilization_percent} color="gpu" />
-          <Row
-            label="Temperature"
-            value={g.temperature_c != null ? fmtNum(g.temperature_c) + ' °C' : '—'}
-          />
-          <Row
-            label="Power"
-            value={g.power_watts != null ? fmtNum(g.power_watts) + ' W' : '—'}
-            title={g.power_limit_watts != null ? `Limit: ${g.power_limit_watts} W` : undefined}
-          />
-          {g.vram_total_bytes != null && (
+          <div className="stat-rows">
+            <Row label="Utilization" value={fmtPct(g.utilization_percent)} />
             <Row
-              label="VRAM"
-              value={`${fmtBytes(g.vram_used_bytes)} / ${fmtBytes(g.vram_total_bytes)}`}
-              title={`${fmtPct((g.vram_used_bytes / g.vram_total_bytes) * 100)}`}
+              label="Temperature"
+              value={g.temperature_c != null ? fmtNum(g.temperature_c) + ' °C' : '—'}
             />
-          )}
+            <Row
+              label="Power"
+              value={g.power_watts != null ? fmtNum(g.power_watts) + ' W' : '—'}
+              title={g.power_limit_watts != null ? `Limit: ${g.power_limit_watts} W` : undefined}
+            />
+          </div>
+          <Bar percent={g.utilization_percent} color="gpu" />
           {g.vram_total_bytes != null && (
-            <Bar
-              percent={(g.vram_used_bytes / g.vram_total_bytes) * 100}
-              color="gpu"
-            />
+            <>
+              <Row
+                label="VRAM"
+                value={`${fmtBytes(g.vram_used_bytes)} / ${fmtBytes(g.vram_total_bytes)}`}
+                title={fmtPct((g.vram_used_bytes / g.vram_total_bytes) * 100)}
+              />
+              <Bar percent={(g.vram_used_bytes / g.vram_total_bytes) * 100} color="gpu" />
+            </>
           )}
         </div>
       ))}
     </Card>
   )
 }
+
+// --- RAM (shared page with disks) ---------------------------------------
 
 function MemoryCard({ mem }) {
   if (!mem) return null
@@ -154,19 +160,77 @@ function MemoryCard({ mem }) {
         </span>
       </div>
       <Bar percent={mem.percent} color="mem" />
-      <Row label="Available" value={fmtBytes(mem.available_bytes)} />
-      {mem.cached_bytes != null && (
-        <Row label="Cached + buffers" value={fmtBytes((mem.cached_bytes || 0) + (mem.buffers_bytes || 0))} />
-      )}
-      {mem.swap_total_bytes > 0 && (
-        <>
+      <div className="stat-rows">
+        <Row label="Available" value={fmtBytes(mem.available_bytes)} />
+        {mem.cached_bytes != null && (
+          <Row label="Cached + buffers" value={fmtBytes((mem.cached_bytes || 0) + (mem.buffers_bytes || 0))} />
+        )}
+        {mem.swap_total_bytes > 0 && (
           <Row
             label="Swap"
             value={`${fmtBytes(mem.swap_used_bytes)} / ${fmtBytes(mem.swap_total_bytes)} · ${fmtPct(mem.swap_percent)}`}
           />
+        )}
+      </div>
+      {mem.swap_total_bytes > 0 && (
+        <>
+          <div className="sub-label">Swap usage</div>
           <Bar percent={mem.swap_percent} color="swap" />
         </>
       )}
+    </Card>
+  )
+}
+
+// --- Disks (shared page with RAM) ---------------------------------------
+
+function DiskCard({ disks }) {
+  if (!disks) return null
+  const names = Object.keys(disks.io_rates || {})
+  const partitions = disks.partitions || []
+  if (names.length === 0 && partitions.length === 0) {
+    return (
+      <Card title="Disks" icon="▤" className="card-muted">
+        <p className="empty">No disks detected</p>
+      </Card>
+    )
+  }
+  return (
+    <Card title="Disks" icon="▤" accent="disk" badge={`${names.length} disk${names.length !== 1 ? 's' : ''}`} className="card-wide">
+      <div className="disk-grid">
+        {names.map((name) => {
+          const rate = disks.io_rates[name] || {}
+          return (
+            <div key={name} className="net-entry">
+              <div className="net-entry-head">
+                <span className="net-name">{name}</span>
+              </div>
+              <div className="net-stats">
+                <NetStat arrow="R" label="Read" value={fmtRate(rate.read_bytes)} color="read" />
+                <NetStat arrow="W" label="Write" value={fmtRate(rate.write_bytes)} color="write" />
+              </div>
+            </div>
+          )
+        })}
+        {partitions.length > 0 && (
+          <div className="partitions">
+            <div className="section-title">Partitions</div>
+            {partitions.map((p) => (
+              <div key={`${p.device}:${p.mountpoint}`} className="partition">
+                <div className="row">
+                  <span className="row-label" title={`${p.device} · ${p.fstype}`}>
+                    {p.mountpoint}
+                  </span>
+                  <span className="row-value">
+                    {fmtBytes(p.used_bytes)} / {fmtBytes(p.total_bytes)} · {fmtPct(p.percent)}
+                  </span>
+                </div>
+                <Bar percent={p.percent} color={p.percent >= 90 ? 'danger' : p.percent >= 75 ? 'warn' : 'disk'} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </Card>
   )
 }
@@ -201,12 +265,6 @@ function NetworkCard({ network, wide }) {
         {names.map((name) => {
           const info = network.interfaces?.[name] || {}
           const rate = network.rates[name] || {}
-          const rx = rate.bytes_recv
-          const tx = rate.bytes_sent
-          const busy = Math.min(
-            Math.log10(1 + (rx || 0) + (tx || 0)) / 9 * 100, // log scale up to ~1 GB/s
-            100,
-          )
           return (
             <div key={name} className="net-entry">
               <div className="net-entry-head">
@@ -217,69 +275,12 @@ function NetworkCard({ network, wide }) {
                 {info.ipv4 && <span className="tag tag-ip">{info.ipv4}</span>}
               </div>
               <div className="net-stats">
-                <NetStat arrow="↓" label="Download" value={fmtRate(rx)} color="down" />
-                <NetStat arrow="↑" label="Upload" value={fmtRate(tx)} color="up" />
+                <NetStat arrow="↓" label="Download" value={fmtRate(rate.bytes_recv)} color="down" />
+                <NetStat arrow="↑" label="Upload" value={fmtRate(rate.bytes_sent)} color="up" />
               </div>
-              <Bar percent={busy} color="net" />
             </div>
           )
         })}
-      </div>
-    </Card>
-  )
-}
-
-// --- Disks page --------------------------------------------------------
-
-function DiskCard({ disks }) {
-  if (!disks) return null
-  const names = Object.keys(disks.io_rates || {})
-  const partitions = disks.partitions || []
-  if (names.length === 0 && partitions.length === 0) {
-    return (
-      <Card title="Disks" icon="▤" className="card-muted">
-        <p className="empty">No disks detected</p>
-      </Card>
-    )
-  }
-  return (
-    <Card title="Disks" icon="▤" accent="disk" badge={`${names.length} disk${names.length !== 1 ? 's' : ''}`} className="card-wide">
-      <div className="disk-grid">
-        {names.map((name) => {
-          const rate = disks.io_rates[name] || {}
-          const total = (rate.read_bytes || 0) + (rate.write_bytes || 0)
-          const busy = Math.min((Math.log10(1 + total) / 9) * 100, 100)
-          return (
-            <div key={name} className="disk-entry">
-              <div className="net-entry-head">
-                <span className="disk-name">{name}</span>
-              </div>
-              <div className="net-stats">
-                <NetStat arrow="R" label="Read" value={fmtRate(rate.read_bytes)} color="read" />
-                <NetStat arrow="W" label="Write" value={fmtRate(rate.write_bytes)} color="write" />
-              </div>
-              <Bar percent={busy} color="disk" />
-            </div>
-          )
-        })}
-        {partitions.length > 0 && (
-          <div className="partitions">
-            <h3 className="section-title">Partitions</h3>
-            {partitions.map((p) => (
-              <div key={`${p.device}:${p.mountpoint}`} className="partition">
-                <div className="row">
-                  <span className="row-label" title={`${p.device} · ${p.fstype}`}>
-                    {p.mountpoint}
-                  </span>
-                  <span className="row-value">
-                    {fmtBytes(p.used_bytes)} / {fmtBytes(p.total_bytes)} · {fmtPct(p.percent)}
-                  </span>
-                </div>
-                <Bar percent={p.percent} color={p.percent >= 90 ? 'danger' : p.percent >= 75 ? 'warn' : 'disk'} />
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </Card>
   )

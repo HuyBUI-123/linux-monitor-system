@@ -1,28 +1,59 @@
-/* Dashboard styling — dark-first, accent colors per metric family. */
+/* ==========================================================================
+   Linux Monitor — dashboard styling
+
+   Design system:
+   - 8px spacing scale (--s1..--s6); every gap/margin/padding is a multiple.
+   - Theme tokens (dark + light) on :root; components reference only tokens.
+   - Accent per metric family: CPU blue, GPU violet, RAM green, swap amber,
+     net cyan, disk orange, danger red.
+   - Progress bars represent REAL percentages (0-100) so they read as
+     meters, not decorative lines.
+   ========================================================================== */
 
 :root {
+  /* accents */
   --c-cpu: #60a5fa;
   --c-gpu: #a78bfa;
   --c-mem: #34d399;
   --c-swap: #fbbf24;
   --c-net: #22d3ee;
   --c-disk: #fb923c;
-  --c-danger: #f87171;
   --c-warn: #fbbf24;
+  --c-danger: #f87171;
   --ok: #34d399;
-  --panel: #1c1e26;
-  --panel-border: #2c2f3a;
+
+  /* spacing scale (8px base) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  /* radii */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+
+  /* dark theme (default) */
+  --bg: #14151a;
+  --panel: #1d1f27;
+  --panel-border: #2b2e39;
+  --panel-inset: #171920;
+  --text: #9aa1ae;
+  --text-h: #eef0f4;
+  --code-bg: #232630;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
+    --bg: #f2f3f7;
     --panel: #ffffff;
-    --panel-border: #e2e4ea;
-    --bg: #f4f5f8;
-    --text: #5b6270;
-    --text-h: #171a21;
-    --code-bg: #eef0f4;
-    --border: #dfe1e8;
+    --panel-border: #e3e5ec;
+    --panel-inset: #f6f7fa;
+    --text: #5c6470;
+    --text-h: #14161d;
+    --code-bg: #eceef3;
   }
 }
 
@@ -30,49 +61,53 @@ body {
   background: var(--bg);
 }
 
+/* --- layout shell ------------------------------------------------------ */
+
 .dashboard {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1160px;
   margin: 0 auto;
-  padding: 20px 24px 32px;
+  padding: var(--s5) var(--s5) var(--s6);
   text-align: left;
 }
 
-/* --- top bar ---------------------------------------------------------- */
+/* --- top bar ----------------------------------------------------------- */
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--s4);
   flex-wrap: wrap;
-  padding-bottom: 14px;
+  padding-bottom: var(--s4);
 }
 
 .topbar-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 .logo-dot {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--c-cpu), var(--c-gpu));
-  box-shadow: 0 0 12px rgba(96, 165, 250, 0.6);
+  box-shadow: 0 0 14px rgba(96, 165, 250, 0.55);
 }
 
 .topbar h1 {
   margin: 0;
   font-size: 22px;
+  font-weight: 650;
   letter-spacing: -0.02em;
+  color: var(--text-h);
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s3);
   font-family: var(--mono);
   font-size: 13px;
 }
@@ -85,6 +120,7 @@ body {
   border-radius: 999px;
   border: 1px solid var(--panel-border);
   background: var(--panel);
+  line-height: 1.4;
 }
 
 .status-dot {
@@ -108,22 +144,26 @@ body {
   50% { opacity: 0.35; }
 }
 
-.ts { color: var(--text); }
+.ts {
+  color: var(--text);
+  min-width: 7ch; /* keep width stable as digits change */
+  text-align: right;
+}
 
-/* --- tabs ------------------------------------------------------------- */
+/* --- tabs -------------------------------------------------------------- */
 
 .tabs {
   display: flex;
-  gap: 6px;
+  gap: var(--s2);
   border-bottom: 1px solid var(--panel-border);
-  margin-bottom: 20px;
+  margin-bottom: var(--s5);
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 16px;
+  gap: var(--s2);
+  padding: 10px var(--s4);
   font: inherit;
   font-size: 14px;
   color: var(--text);
@@ -132,27 +172,35 @@ body {
   border-bottom: 2px solid transparent;
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s;
-  margin-bottom: -1px;
+  margin-bottom: -1px; /* overlap the bar so the active underline wins */
 }
 
-.tab:hover { color: var(--text-h); }
+.tab:hover {
+  color: var(--text-h);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--c-cpu);
+  outline-offset: -2px;
+  border-radius: var(--r-sm);
+}
 
 .tab-active {
   color: var(--text-h);
+  font-weight: 600;
   border-bottom-color: var(--c-cpu);
 }
 
-.tab-icon { font-size: 15px; }
+.tab-icon {
+  font-size: 15px;
+  line-height: 1;
+}
 
-/* --- cards ------------------------------------------------------------ */
+/* --- page grids --------------------------------------------------------- */
 
 .grid {
   display: grid;
-  gap: 16px;
-}
-
-.grid-overview {
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--s4);
 }
 
 .grid-single { grid-template-columns: 1fr; }
@@ -162,41 +210,45 @@ body {
   align-items: start;
 }
 
-/* A single card on its own page shouldn't stretch edge-to-edge. */
+/* A lone card shouldn't stretch edge-to-edge; center it on the page. */
 .card-single {
-  max-width: 720px;
+  max-width: 760px;
   width: 100%;
+  justify-self: center;
 }
 
+/* --- cards --------------------------------------------------------------- */
+
 .card {
+  min-width: 0;
   border: 1px solid var(--panel-border);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: var(--panel);
-  padding: 18px 20px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  padding: var(--s5);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  border-color: color-mix(in srgb, var(--panel-border) 60%, var(--text));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
 }
 
-.card-muted { opacity: 0.75; }
+.card-muted { opacity: 0.8; }
 
 .card-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
 }
 
 .card-header h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 650;
   text-transform: uppercase;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.1em;
   color: var(--text);
 }
 
@@ -204,24 +256,26 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
   font-size: 15px;
+  line-height: 1;
   background: var(--code-bg);
   color: var(--text-h);
 }
 
-.accent-cpu  { background: rgba(96, 165, 250, 0.16);  color: var(--c-cpu); }
-.accent-gpu  { background: rgba(167, 139, 250, 0.16); color: var(--c-gpu); }
-.accent-mem  { background: rgba(52, 211, 153, 0.16);  color: var(--c-mem); }
-.accent-net  { background: rgba(34, 211, 238, 0.16);  color: var(--c-net); }
-.accent-disk { background: rgba(251, 146, 60, 0.16);  color: var(--c-disk); }
+.accent-cpu  { background: rgba(96, 165, 250, 0.14);  color: var(--c-cpu); }
+.accent-gpu  { background: rgba(167, 139, 250, 0.14); color: var(--c-gpu); }
+.accent-mem  { background: rgba(52, 211, 153, 0.14);  color: var(--c-mem); }
+.accent-net  { background: rgba(34, 211, 238, 0.14);  color: var(--c-net); }
+.accent-disk { background: rgba(251, 146, 60, 0.14);  color: var(--c-disk); }
 
 .card-badge {
   margin-left: auto;
   font-family: var(--mono);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-h);
   background: var(--code-bg);
   border-radius: 999px;
@@ -229,14 +283,15 @@ body {
 }
 
 .big {
-  font-size: 34px;
+  font-size: 36px;
   font-weight: 700;
   color: var(--text-h);
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--s3);
   flex-wrap: wrap;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .big-label {
@@ -246,39 +301,89 @@ body {
   font-family: var(--mono);
 }
 
-/* --- bars -------------------------------------------------------------- */
+/* --- progress bars (real 0-100% values only) ------------------------------ */
 
 .bar {
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
   background: var(--code-bg);
   overflow: hidden;
-  margin: 8px 0 12px;
+  margin: var(--s2) 0 var(--s4);
+}
+
+.bar:last-child {
+  margin-bottom: var(--s1);
 }
 
 .bar-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
   background: var(--c-cpu);
   transition: width 0.4s ease;
 }
 
-.bar-cpu  { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
-.bar-gpu  { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
-.bar-mem  { background: linear-gradient(90deg, #10b981, #34d399); }
-.bar-swap { background: linear-gradient(90deg, #d97706, #fbbf24); }
-.bar-net  { background: linear-gradient(90deg, #0891b2, #22d3ee); }
-.bar-disk { background: linear-gradient(90deg, #ea580c, #fb923c); }
-.bar-warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.bar-cpu    { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+.bar-gpu    { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+.bar-mem    { background: linear-gradient(90deg, #10b981, #34d399); }
+.bar-swap   { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.bar-net    { background: linear-gradient(90deg, #0891b2, #22d3ee); }
+.bar-disk   { background: linear-gradient(90deg, #ea580c, #fb923c); }
+.bar-warn   { background: linear-gradient(90deg, #d97706, #fbbf24); }
 .bar-danger { background: linear-gradient(90deg, #dc2626, #f87171); }
 
-/* --- cpu core grid ------------------------------------------------------ */
+/* --- stat rows ------------------------------------------------------------- */
+
+/* Groups label/value rows; separated from surrounding bars by scale steps. */
+.stat-rows {
+  margin: var(--s1) 0 var(--s2);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: 5px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.row-label { color: var(--text); }
+
+.row-value {
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.sub-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text);
+  margin: var(--s3) 0 var(--s1);
+}
+
+.entry { margin-bottom: var(--s4); }
+.entry:last-child { margin-bottom: 0; }
+
+.entry-name {
+  margin: 0 0 var(--s2);
+  font-weight: 600;
+  color: var(--text-h);
+  font-size: 14px;
+}
+
+/* --- CPU per-core mini bars ------------------------------------------------- */
 
 .core-grid {
   display: flex;
   gap: 3px;
-  height: 44px;
-  margin: 4px 0 14px;
+  height: 48px;
+  margin: var(--s2) 0 var(--s4);
 }
 
 .core {
@@ -288,9 +393,10 @@ body {
   display: flex;
   align-items: flex-end;
   overflow: hidden;
+  transition: filter 0.15s ease;
 }
 
-.core:hover { outline: 1px solid var(--c-cpu); }
+.core:hover { filter: brightness(1.3); }
 
 .core-fill {
   width: 100%;
@@ -298,87 +404,45 @@ body {
   transition: height 0.4s ease;
 }
 
-/* --- rows / entries ------------------------------------------------------ */
-
-.row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 3px 0;
-  font-size: 14px;
-}
-
-.row-label { color: var(--text); }
-
-.row-value {
-  color: var(--text-h);
-  font-family: var(--mono);
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.entry { margin-bottom: 10px; }
-.entry:last-child { margin-bottom: 0; }
-
-.entry-name {
-  margin: 2px 0 8px;
-  font-weight: 600;
-  color: var(--text-h);
-  font-size: 14px;
-}
-
-.section-title {
-  margin: 14px 0 8px;
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text);
-}
-
-/* --- tags ---------------------------------------------------------------- */
+/* --- tags -------------------------------------------------------------------- */
 
 .tag {
   font-family: var(--mono);
   font-size: 12px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   padding: 2px 8px;
   background: var(--code-bg);
   color: var(--text);
+  line-height: 1.5;
 }
 
-.tag-wifi { background: rgba(34, 211, 238, 0.15); color: var(--c-net); }
-.tag-eth  { background: rgba(96, 165, 250, 0.15);  color: var(--c-cpu); }
-.tag-ip   { background: rgba(52, 211, 153, 0.13);  color: var(--c-mem); }
+.tag-wifi { background: rgba(34, 211, 238, 0.14); color: var(--c-net); }
+.tag-eth  { background: rgba(96, 165, 250, 0.14);  color: var(--c-cpu); }
+.tag-ip   { background: rgba(52, 211, 153, 0.12);  color: var(--c-mem); }
 
-/* --- network & disk grids -------------------------------------------------- */
+/* --- interface/disk entry cards (net page, disks page) ----------------------- */
 
-.card-wide { width: 100%; }
+.card-wide { width: 90%; }
 
 .net-grid, .disk-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s4);
 }
 
-.net-entry,
-.disk-entry {
+.net-entry {
   border: 1px solid var(--panel-border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  background: rgba(0, 0, 0, 0.06);
-}
-
-@media (prefers-color-scheme: light) {
-  .net-entry, .disk-entry { background: var(--code-bg); }
+  border-radius: var(--r-md);
+  padding: var(--s4);
+  background: var(--panel-inset);
 }
 
 .net-entry-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: var(--s3);
 }
 
 .net-name, .disk-name {
@@ -391,30 +455,31 @@ body {
 .net-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: var(--s3);
 }
 
 .net-stat {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
+  min-width: 0;
 }
 
 .net-arrow {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-md);
   font-family: var(--mono);
   font-size: 13px;
   font-weight: 700;
 }
 
-.net-arrow.down, .net-arrow.read  { background: rgba(52, 211, 153, 0.15); color: var(--c-mem); }
-.net-arrow.up,   .net-arrow.write { background: rgba(251, 146, 60, 0.15);  color: var(--c-disk); }
+.net-arrow.down, .net-arrow.read  { background: rgba(52, 211, 153, 0.14); color: var(--c-mem); }
+.net-arrow.up,   .net-arrow.write { background: rgba(251, 146, 60, 0.14);  color: var(--c-disk); }
 
 .net-stat-text {
   display: flex;
@@ -424,6 +489,7 @@ body {
 
 .net-stat-label {
   font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--text);
@@ -431,31 +497,46 @@ body {
 
 .net-stat-value {
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: 16px;
   font-weight: 600;
   color: var(--text-h);
   overflow-wrap: anywhere;
 }
 
-/* --- partitions -------------------------------------------------------------- */
+/* --- partitions --------------------------------------------------------------- */
 
 .partitions { grid-column: 1 / -1; }
 
-.partition {
-  padding: 8px 0;
+.section-title {
+  font-size: 13px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text);
+  margin: var(--s3) 0 var(--s1);
+}
+
+.partition { padding: var(--s2) 0; }
+
+.partition + .partition {
   border-top: 1px solid var(--panel-border);
 }
 
-.partition:first-of-type { border-top: none; }
+/* --- empty states / placeholders ------------------------------------------------ */
 
-/* --- placeholders / footer ------------------------------------------------------ */
+.empty {
+  color: var(--text);
+  font-size: 14px;
+  padding: var(--s2) 0;
+}
 
 .placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 80px 0;
+  gap: var(--s3);
+  padding: 96px 0;
   color: var(--text);
 }
 
@@ -485,9 +566,11 @@ body {
   to { transform: rotate(360deg); }
 }
 
+/* --- footer ----------------------------------------------------------------------- */
+
 .footer {
-  margin-top: 28px;
-  padding-top: 12px;
+  margin-top: var(--s6);
+  padding-top: var(--s3);
   border-top: 1px solid var(--panel-border);
   font-family: var(--mono);
   font-size: 12px;
