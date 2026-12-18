@@ -57,6 +57,7 @@ the API serves the latest one. Interactive docs at `http://<host>:8000/docs`.
 | `GET /api/v1/health` | liveness + sampler status |
 | `GET /api/v1/summary` | compact machine-readable payload (raw units: bytes, bytes/s) |
 | `GET /api/v1/esp32` | display-ready payload for the ESP32 (fixed units, pre-rounded) |
+| `GET /api/v1/esp32/{section}` | one section only: `cpu`, `gpu`, `mem`, `net`, or `disk` |
 | `GET /api/v1/stats` | full latest snapshot (per-core, partitions, ...) |
 | `GET /api/v1/history?limit=N` | rolling recent summaries (default buffer: 900 samples) |
 | `WS /ws` | pushes the **full snapshot** every sample — for the web dashboard |
@@ -71,7 +72,7 @@ the API serves the latest one. Interactive docs at `http://<host>:8000/docs`.
     "name": "NVIDIA GeForce ...", "temp": 61, "pct": 30,
     "watts": 120.4, "vram_used": 4294967296, "vram_total": 8589934592
   },
-  "mem": { "pct": 42.1, "used": 6871947673, "total": 16777216 },
+  "mem": { "pct": 42.1, "used": 6871947673, "total": 16777216000 },
   "net": { "ens8": { "rx": 1234.5, "tx": 6789.0 } },
   "disk": { "nvme0n1": { "r": 0.0, "w": 1024.0 } }
 }
@@ -115,6 +116,20 @@ ws.onmessage = (event) => {
 
 The ESP32 does **not** need WebSocket — it just polls `/api/v1/esp32`
 at its own refresh rate.
+
+If the ESP32 screen shows one section at a time, use the per-section
+endpoints instead. They return only the needed part, which keeps the
+response small and easy to parse on the board:
+
+```
+GET /api/v1/esp32/cpu    -> {"ts": ..., "cpu": { "pct": ..., "temp_c": ..., "watts": ... }}
+GET /api/v1/esp32/gpu    -> {"ts": ..., "gpu": { ... }}
+GET /api/v1/esp32/mem    -> {"ts": ..., "mem": { "pct": ..., "used_gb": ..., "total_gb": ... }}
+GET /api/v1/esp32/net    -> {"ts": ..., "net": { "<iface>": { "rx_mbs": ..., "tx_mbs": ... } }}
+GET /api/v1/esp32/disk   -> {"ts": ..., "disk": { "<disk>": { "r_mbs": ..., "w_mbs": ... } }}
+```
+
+Each returns the same section shape as the full payload, plus `ts`.
 
 ### Permissions: none required
 

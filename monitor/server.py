@@ -6,6 +6,8 @@ Endpoints:
   GET /api/v1/health           liveness + sampler status
   GET /api/v1/summary          compact, machine-readable payload (raw units)
   GET /api/v1/esp32            display-ready payload (fixed units, pre-rounded)
+  GET /api/v1/esp32/{section}  one section of the ESP32 payload
+                               (cpu, gpu, mem, net, disk)
   GET /api/v1/stats            full latest snapshot
   GET /api/v1/history?limit=N  rolling recent summaries
   WS  /ws                      pushes the full snapshot every sample
@@ -67,6 +69,33 @@ def create_app(interval: float = 2.0, history_size: int = 900) -> FastAPI:
         if pair is None:
             raise HTTPException(status_code=503, detail="no data yet")
         return pair[2]
+
+    def esp32_section(key: str):
+        pair = holder.get()
+        if pair is None:
+            raise HTTPException(status_code=503, detail="no data yet")
+        payload = pair[2]
+        return {"ts": payload["ts"], key: payload[key]}
+
+    @app.get("/api/v1/esp32/cpu")
+    def esp32_cpu():
+        return esp32_section("cpu")
+
+    @app.get("/api/v1/esp32/gpu")
+    def esp32_gpu():
+        return esp32_section("gpu")
+
+    @app.get("/api/v1/esp32/mem")
+    def esp32_mem():
+        return esp32_section("mem")
+
+    @app.get("/api/v1/esp32/net")
+    def esp32_net():
+        return esp32_section("net")
+
+    @app.get("/api/v1/esp32/disk")
+    def esp32_disk():
+        return esp32_section("disk")
 
     @app.get("/api/v1/stats")
     def stats():
